@@ -661,7 +661,10 @@ document.addEventListener('visibilitychange', async () => {
 });
 
 function playCompletionAlert() {
+  // 1. Vibrate device if supported
   try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch(e) {}
+  
+  // 2. Trigger browser notification (which will use the system's default notification sound)
   try {
     if ("Notification" in window && Notification.permission === "granted") {
       new Notification("Timer Expired ⏱️", { body: "Session locked.", icon: "icon-192.png" });
@@ -674,22 +677,8 @@ function playCompletionAlert() {
         });
       }
     } catch(err) {}
-  }
-  try {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (AudioContext) {
-      const ctx = new AudioContext();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine'; 
-      osc.frequency.setValueAtTime(880, ctx.currentTime); 
-      gain.gain.setValueAtTime(0.2, ctx.currentTime); 
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.4); 
-    }
-  } catch(e) {}
+  } 
+  // The AudioContext code block that played the 'sine' wave beep has been removed.
 }
 
 let WATCH_MAP = {};
