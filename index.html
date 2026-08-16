@@ -91,7 +91,6 @@
       gap: 8px;
     }
     header h1 .material-symbols-rounded { color: var(--primary); font-size: 24px; }
-    #selCount { font-size: 0.85rem; color: var(--primary); font-weight: 600; background: rgba(59, 130, 246, 0.15); padding: 4px 10px; border-radius: 20px; }
 
     #setupBar {
       display: flex;
@@ -269,10 +268,31 @@
       font-weight: 600;
       cursor: pointer;
       transition: all .2s;
+      
+      /* New properties to align the icon and text */
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+    }
+    .preset-btn .material-symbols-rounded {
+      font-size: 18px;
     }
     .preset-btn.active { border-color: var(--primary); background: var(--primary); color: #fff; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
     .preset-btn:not(.active):active { background: #3f3f46; transform: scale(0.95); }
     .preset-btn:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+
+    /* --- ADDED: Preset buttons style when timer is running --- */
+    #presets.timer-running .preset-btn {
+      background: rgba(59, 130, 246, 0.15);
+      border-color: var(--primary);
+      color: var(--primary);
+      box-shadow: none;
+    }
+    #presets.timer-running .preset-btn:not(:disabled):active {
+      background: rgba(59, 130, 246, 0.25);
+      transform: scale(0.95);
+    }
 
     .icon-btn:disabled { 
       opacity: 0.4; 
@@ -519,8 +539,7 @@
 <body>
 
 <header>
-  <h1><span class="material-symbols-rounded">watch</span> Premium Watchfaces</h1>
-  <span id="selCount">0 selected</span>
+  <h1><span class="material-symbols-rounded">watch</span> FZ3 Premium Watchfaces</h1>
 </header>
 
 <div id="setupBar">
@@ -581,10 +600,18 @@
   <div id="toast"></div>
   
   <div id="presets">
-    <button class="preset-btn" data-min="1"  onclick="setDuration(1)">1m</button>
-    <button class="preset-btn" data-min="3"  onclick="setDuration(3)">3m</button>
-    <button class="preset-btn active" data-min="5" onclick="setDuration(5)">5m</button>
-    <button class="preset-btn" data-min="10" onclick="setDuration(10)">10m</button>
+    <button class="preset-btn" data-min="1"  onclick="setDuration(1)">
+      <span class="material-symbols-rounded">timer</span> 1
+    </button>
+    <button class="preset-btn" data-min="3"  onclick="setDuration(3)">
+      <span class="material-symbols-rounded">timer</span> 3
+    </button>
+    <button class="preset-btn active" data-min="5" onclick="setDuration(5)">
+      <span class="material-symbols-rounded">timer</span> 5
+    </button>
+    <button class="preset-btn" data-min="10" onclick="setDuration(10)">
+      <span class="material-symbols-rounded">timer</span> 10
+    </button>
   </div>
 
   <div id="actions">
@@ -695,6 +722,7 @@ let durMinutes    = 5;
 let timerInterval = null;
 let remainingMs   = 0;
 let totalMs       = 0;
+let currentEndTime = 0;
 let timerRunning  = false;
 let hasCreds      = false;
 let hasWfs        = false;
@@ -1020,12 +1048,28 @@ function clearSelection() {
 }
 
 function updateSelCount() { 
-  document.getElementById('selCount').textContent = selectedNames.size + ' selected'; 
+  const count = selectedNames.size;
+  const clearBtn = document.getElementById('clearBtn');
+  
+  if (count > 0) {
+    clearBtn.innerHTML = `<span class="material-symbols-rounded">close</span> Clear ${count} selected`;
+  } else {
+    clearBtn.innerHTML = `<span class="material-symbols-rounded">close</span> Clear selection`;
+  }
 }
 
 function setDuration(min) {
-  durMinutes = min;
-  document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.min) === min));
+  if (timerRunning) {
+    // Add time to the running timer
+    const addedMs = min * 60 * 1000;
+    currentEndTime += addedMs;
+    totalMs += addedMs; // Update total so the progress bar scales smoothly
+    toast(`Added ${min}m to timer`);
+  } else {
+    // Standard behavior when stopped
+    durMinutes = min;
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.min) === min));
+  }
 }
 
 async function doUnlock() {
@@ -1087,24 +1131,31 @@ async function doUnlock() {
 
 function startCountdown() {
   totalMs = durMinutes * 60 * 1000;
-  const endTime = Date.now() + totalMs; 
+  currentEndTime = Date.now() + totalMs; // Using the global variable
   timerRunning = true;
+  
+  // ADDED: activate timer running mode for presets
+  document.getElementById('presets').classList.add('timer-running');
   
   if (timerInterval) clearInterval(timerInterval);
   
   timerInterval = setInterval(() => {
-    remainingMs = endTime - Date.now(); 
+    remainingMs = currentEndTime - Date.now(); 
     
     if (remainingMs <= 0) { 
       remainingMs = 0; 
       clearInterval(timerInterval); 
       timerRunning = false;
+      
+      // ADDED: disable timer running mode for presets
+      document.getElementById('presets').classList.remove('timer-running');
+      
       isProcessing = true;
       updateActionBtns();
       playCompletionAlert();
 
       if (isLinksModalOpen) toggleLinksModal(false);
-	  
+      
       lockActiveWFs().then(() => {
         document.getElementById('timerCard').classList.remove('visible');
         toast('Timer expired. Session locked.');
@@ -1152,6 +1203,9 @@ function doLockCurrent() {
       if (timerInterval) clearInterval(timerInterval);
       timerRunning = false;
       
+      // ADDED: disable timer running mode for presets
+      document.getElementById('presets').classList.remove('timer-running');
+      
       if (isLinksModalOpen) toggleLinksModal(false);
       
       await lockActiveWFs();
@@ -1184,6 +1238,9 @@ function doLockAll() {
       updateActionBtns();
       if (timerInterval) clearInterval(timerInterval);
       timerRunning = false;
+      
+      // ADDED: disable timer running mode for presets
+      document.getElementById('presets').classList.remove('timer-running');
 
       if (isLinksModalOpen) toggleLinksModal(false);
 
@@ -1219,14 +1276,15 @@ function updateActionBtns() {
   
   document.getElementById('clearBtn').disabled = selectedNames.size === 0 || isLinksModalOpen;
 
+  // Disable presets ONLY during processing, so they stay active while timer runs
+  document.querySelectorAll('.preset-btn').forEach(b => b.disabled = isProcessing);
+
   if (isProcessing) {
     document.getElementById('unlockBtn').disabled = true;
     document.getElementById('lockCurrentBtn').disabled = true;
     document.getElementById('lockAllBtn').disabled = true;
     return;
   }
-  
-  document.querySelectorAll('.preset-btn').forEach(b => b.disabled = timerRunning || isProcessing);
   
   document.getElementById('unlockBtn').disabled = !hasToken || selectedNames.size === 0 || timerRunning || isLinksModalOpen; 
   
