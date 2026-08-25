@@ -549,6 +549,10 @@
     <div id="fileDot" class="status-dot"></div>
     <span class="material-symbols-rounded">folder_open</span> Load Data
   </button>
+
+  <button id="setLinkBtn" class="setup-btn" onclick="setDriveFolder()">
+    <span class="material-symbols-rounded">link</span> Set Drive Link
+  </button>
   
   <button id="connectBtn" class="setup-btn" onclick="startAuthRedirect()">
     <div id="driveDot" class="status-dot"></div>
@@ -798,7 +802,7 @@ window.addEventListener('DOMContentLoaded', function() {
 	} catch(e) {}
 });
 
-function receiveDriveToken(token, expiresIn = 3600) {
+async function receiveDriveToken(token, expiresIn = 3600) {
   accessToken = token;
   const expiresAt = Date.now() + (expiresIn * 1000);
   
@@ -807,8 +811,17 @@ function receiveDriveToken(token, expiresIn = 3600) {
   
   document.getElementById('driveDot').className = 'status-dot ok';
   document.getElementById('connectBtn').classList.add('ok');
+  
+  // --- NEW SYNC LOGIC ---
+  const savedDriveLink = localStorage.getItem('drive_folder_link');
+  if (savedDriveLink) {
+    toast('Syncing updated files...');
+    await fetchFilesFromDriveFolder(savedDriveLink);
+  } else {
+    toast('Drive Connected');
+  }
+  
   updateActionBtns();
-  toast('Drive Connected');
 }
 
 function handleOAuthRedirect() {
@@ -1319,6 +1332,66 @@ function toast(msg) {
 
 const linksModal = document.getElementById('linksModal');
 const linksContainer = document.getElementById('linksContainer');
+
+function setDriveFolder() {
+  const link = prompt("Enter the Google Drive Folder link containing your files:");
+  if (link) {
+    localStorage.setItem('drive_folder_link', link);
+    toast("Link saved! Connect Drive to sync.");
+  }
+}
+
+async function fetchFilesFromDriveFolder(folderUrl) {
+  try {
+    // Extract the folder ID from the URL
+    let folderId = folderUrl;
+    const match = folderUrl.match(/folders\/([a-zA-Z0-9_-]+)/);
+    if (match) folderId = match[1];
+
+    // Search for the files inside that specific folder
+    const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+      headers: {'Authorization': 'Bearer ' + accessToken}
+    });
+    const data = await res.json();
+    
+    const txtFile = data.files?.find(f => f.name === 'watchfaces.txt');
+    const jsonFile = data.files?.find(f => f.name === 'watches.json');
+
+    // Download watchfaces.txt
+    if (txtFile) {
+      const txtRes = await fetch(`https://www.googleapis.com/drive/v3/files/${txtFile.id}?alt=media`, { 
+        headers: {'Authorization': 'Bearer ' + accessToken} 
+      });
+      watchfaceText = await txtRes.text();
+      hasWfs = true;
+    }
+
+    // Download watches.json
+    if (jsonFile) {
+      const jsonRes = await fetch(`https://www.googleapis.com/drive/v3/files/${jsonFile.id}?alt=media`, { 
+        headers: {'Authorization': 'Bearer ' + accessToken} 
+      });
+      const text = await jsonRes.text();
+      const parsed = JSON.parse(text);
+      WATCH_MAP = {}; 
+      for (const [watchName, watchId] of Object.entries(parsed)) {
+        WATCH_MAP[watchId.toLowerCase()] = watchName;
+      }
+    }
+
+    if (hasWfs) {
+      reloadList();
+      toast('Latest files synced from Drive!');
+      document.getElementById('fileDot').className = 'status-dot ok';
+    } else {
+      toast('Files not found in that Drive folder.');
+    }
+  } catch (e) {
+    console.error(e);
+    toast('Error syncing from Drive');
+  }
+}
 
 document.getElementById('timerCard').addEventListener('click', () => {
   if (activeWFs.length === 0) return;
