@@ -534,6 +534,29 @@
     
     #toast.show { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
     #folderInput { display: none; }
+
+    /* Responsive Mobile Adjustments */
+    @media (max-width: 480px) {
+      /* Hide button text on mobile screens */
+      .btn-label {
+        display: none;
+      }
+
+      /* Center icons and give them comfortable touch padding */
+      .setup-btn, .action-btn {
+        padding: 12px;
+        justify-content: center;
+      }
+
+      #setupBar {
+        gap: 8px;
+        padding: 10px 16px;
+      }
+
+      .list-toolbar {
+        gap: 6px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -545,18 +568,21 @@
 <div id="setupBar">
   <input type="file" id="folderInput" webkitdirectory directory multiple />
   
-  <button id="folderBtn" class="setup-btn" onclick="document.getElementById('folderInput').click()">
+  <button id="folderBtn" class="setup-btn" title="Load Data" onclick="document.getElementById('folderInput').click()">
     <div id="fileDot" class="status-dot"></div>
-    <span class="material-symbols-rounded">folder_open</span> Load Data
-  </button>
-
-  <button id="setLinkBtn" class="setup-btn" onclick="setDriveFolder()">
-    <span class="material-symbols-rounded">link</span> Set Drive Link
+    <span class="material-symbols-rounded">folder_open</span>
+    <span class="btn-label">Load Data</span>
   </button>
   
-  <button id="connectBtn" class="setup-btn" onclick="startAuthRedirect()">
+  <button id="setLinkBtn" class="setup-btn" title="Set Drive Link" onclick="setDriveFolder()">
+    <span class="material-symbols-rounded">link</span>
+    <span class="btn-label">Set Drive Link</span>
+  </button>
+  
+  <button id="connectBtn" class="setup-btn" title="Connect Drive" onclick="startAuthRedirect()">
     <div id="driveDot" class="status-dot"></div>
-    <span class="material-symbols-rounded">cloud_sync</span> Connect Drive
+    <span class="material-symbols-rounded">cloud_sync</span>
+    <span class="btn-label">Connect Drive</span>
   </button>
 </div>
 
@@ -566,8 +592,9 @@
       <option value="all">All Watches</option>
     </select>
     <div class="toolbar-btns">
-      <button id="clearBtn" class="icon-btn clear-btn" onclick="clearSelection()" disabled>
-        <span class="material-symbols-rounded">close</span> Clear selection
+      <button id="clearBtn" class="icon-btn clear-btn" title="Clear selection" onclick="clearSelection()" disabled>
+        <span class="material-symbols-rounded">close</span>
+        <span class="btn-label">Clear selection</span>
       </button>
     </div>
   </div>
@@ -619,14 +646,17 @@
   </div>
 
   <div id="actions">
-    <button id="unlockBtn" class="action-btn" onclick="doUnlock()" disabled>
-      <span class="material-symbols-rounded">lock_open_right</span> Unlock
+    <button id="unlockBtn" class="action-btn" title="Unlock" onclick="doUnlock()" disabled>
+      <span class="material-symbols-rounded">lock_open_right</span>
+      <span class="btn-label">Unlock</span>
     </button>
-    <button id="lockCurrentBtn" class="action-btn" onclick="doLockCurrent()" disabled>
-      <span class="material-symbols-rounded">lock</span> Lock Current
+    <button id="lockCurrentBtn" class="action-btn" title="Lock Current" onclick="doLockCurrent()" disabled>
+      <span class="material-symbols-rounded">lock</span>
+      <span class="btn-label">Lock Current</span>
     </button>
-    <button id="lockAllBtn" class="action-btn" onclick="doLockAll()" disabled>
-      <span class="material-symbols-rounded">lock_person</span> Lock All
+    <button id="lockAllBtn" class="action-btn" title="Lock All" onclick="doLockAll()" disabled>
+      <span class="material-symbols-rounded">lock_person</span>
+      <span class="btn-label">Lock All</span>
     </button>
   </div>
 
@@ -1063,12 +1093,10 @@ function clearSelection() {
 function updateSelCount() { 
   const count = selectedNames.size;
   const clearBtn = document.getElementById('clearBtn');
+  const labelText = count > 0 ? `Clear ${count}` : 'Clear selection';
   
-  if (count > 0) {
-    clearBtn.innerHTML = `<span class="material-symbols-rounded">close</span> Clear ${count} selected`;
-  } else {
-    clearBtn.innerHTML = `<span class="material-symbols-rounded">close</span> Clear selection`;
-  }
+  clearBtn.title = labelText;
+  clearBtn.innerHTML = `<span class="material-symbols-rounded">close</span><span class="btn-label">${labelText}</span>`;
 }
 
 function setDuration(min) {
