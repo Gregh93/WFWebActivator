@@ -683,6 +683,22 @@
   </div>
 </div>
 
+<!-- Custom Input Modal for Drive Link -->
+<div id="inputModal" style="display: none; position: fixed; z-index: 1000; inset: 0; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 20px;">
+  <div class="confirm-dialog">
+    <h3 style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">
+      <span class="material-symbols-rounded" style="color: var(--primary);">link</span>
+      <span>Set Drive Link</span>
+    </h3>
+    <p style="color: var(--text); font-size: 0.95rem; margin: 0; line-height: 1.4;">Enter the Google Drive Folder link containing your files:</p>
+    <input type="text" id="driveLinkInput" style="width: 100%; padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface2); color: var(--text); outline: none;" placeholder="https://drive.google.com/drive/folders/...">
+    <div class="confirm-btns">
+      <button id="inputCancelBtn" class="action-btn confirm-cancel">Cancel</button>
+      <button id="inputSaveBtn" class="action-btn" style="background: linear-gradient(135deg, var(--primary), var(--primary-hover)); box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);">Save</button>
+    </div>
+  </div>
+</div>
+
 <script>
 // Aggressively unregister any service workers to prevent PWA caching
 if ('serviceWorker' in navigator) {
@@ -798,6 +814,10 @@ document.getElementById('confirmOkBtn').addEventListener('click', () => {
 
 
 window.addEventListener('DOMContentLoaded', function() {
+  if (localStorage.getItem('drive_folder_link')) {
+    document.getElementById('setLinkBtn').classList.add('ok');
+  }
+  
   handleOAuthRedirect();
   
   const savedCreds = localStorage.getItem('drive_credentials');
@@ -1362,12 +1382,27 @@ const linksModal = document.getElementById('linksModal');
 const linksContainer = document.getElementById('linksContainer');
 
 function setDriveFolder() {
-  const link = prompt("Enter the Google Drive Folder link containing your files:");
+  const modal = document.getElementById('inputModal');
+  const input = document.getElementById('driveLinkInput');
+  // Pre-fill if a link is already saved
+  input.value = localStorage.getItem('drive_folder_link') || ''; 
+  modal.style.display = 'flex';
+  input.focus();
+}
+
+document.getElementById('inputCancelBtn').addEventListener('click', () => {
+  document.getElementById('inputModal').style.display = 'none';
+});
+
+document.getElementById('inputSaveBtn').addEventListener('click', () => {
+  const link = document.getElementById('driveLinkInput').value.trim();
   if (link) {
     localStorage.setItem('drive_folder_link', link);
+    document.getElementById('setLinkBtn').classList.add('ok'); // Makes the button green
     toast("Link saved! Connect Drive to sync.");
   }
-}
+  document.getElementById('inputModal').style.display = 'none';
+});
 
 async function fetchFilesFromDriveFolder(folderUrl) {
   try {
@@ -1412,6 +1447,9 @@ async function fetchFilesFromDriveFolder(folderUrl) {
       reloadList();
       toast('Latest files synced from Drive!');
       document.getElementById('fileDot').className = 'status-dot ok';
+
+      document.getElementById('folderBtn').classList.add('ok'); 
+      document.getElementById('setLinkBtn').classList.add('ok');
     } else {
       toast('Files not found in that Drive folder.');
     }
