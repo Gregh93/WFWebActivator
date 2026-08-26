@@ -574,11 +574,6 @@
     <span class="btn-label">Load Data</span>
   </button>
   
-  <button id="setLinkBtn" class="setup-btn" title="Set Drive Link" onclick="setDriveFolder()">
-    <span class="material-symbols-rounded">link</span>
-    <span class="btn-label">Set Drive Link</span>
-  </button>
-  
   <button id="connectBtn" class="setup-btn" title="Connect Drive" onclick="startAuthRedirect()">
     <div id="driveDot" class="status-dot"></div>
     <span class="material-symbols-rounded">cloud_sync</span>
@@ -679,22 +674,6 @@
     <div class="confirm-btns">
       <button id="confirmCancelBtn" class="action-btn confirm-cancel">Cancel</button>
       <button id="confirmOkBtn" class="action-btn">Confirm</button>
-    </div>
-  </div>
-</div>
-
-<!-- Custom Input Modal for Drive Link -->
-<div id="inputModal" style="display: none; position: fixed; z-index: 1000; inset: 0; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 20px;">
-  <div class="confirm-dialog">
-    <h3 style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">
-      <span class="material-symbols-rounded" style="color: var(--primary);">link</span>
-      <span>Set Drive Link</span>
-    </h3>
-    <p style="color: var(--text); font-size: 0.95rem; margin: 0; line-height: 1.4;">Enter the Google Drive Folder link containing your files:</p>
-    <input type="text" id="driveLinkInput" style="width: 100%; padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface2); color: var(--text); outline: none;" placeholder="https://drive.google.com/drive/folders/...">
-    <div class="confirm-btns">
-      <button id="inputCancelBtn" class="action-btn confirm-cancel">Cancel</button>
-      <button id="inputSaveBtn" class="action-btn" style="background: linear-gradient(135deg, var(--primary), var(--primary-hover)); box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);">Save</button>
     </div>
   </div>
 </div>
@@ -814,10 +793,6 @@ document.getElementById('confirmOkBtn').addEventListener('click', () => {
 
 
 window.addEventListener('DOMContentLoaded', function() {
-  if (localStorage.getItem('drive_folder_link')) {
-    document.getElementById('setLinkBtn').classList.add('ok');
-  }
-  
   handleOAuthRedirect();
   
   const savedCreds = localStorage.getItem('drive_credentials');
@@ -852,7 +827,7 @@ window.addEventListener('DOMContentLoaded', function() {
 	} catch(e) {}
 });
 
-async function receiveDriveToken(token, expiresIn = 3600) {
+function receiveDriveToken(token, expiresIn = 3600) {
   accessToken = token;
   const expiresAt = Date.now() + (expiresIn * 1000);
   
@@ -861,17 +836,8 @@ async function receiveDriveToken(token, expiresIn = 3600) {
   
   document.getElementById('driveDot').className = 'status-dot ok';
   document.getElementById('connectBtn').classList.add('ok');
-  
-  // --- NEW SYNC LOGIC ---
-  const savedDriveLink = localStorage.getItem('drive_folder_link');
-  if (savedDriveLink) {
-    toast('Syncing updated files...');
-    await fetchFilesFromDriveFolder(savedDriveLink);
-  } else {
-    toast('Drive Connected');
-  }
-  
   updateActionBtns();
+  toast('Drive Connected');
 }
 
 function handleOAuthRedirect() {
@@ -1380,84 +1346,6 @@ function toast(msg) {
 
 const linksModal = document.getElementById('linksModal');
 const linksContainer = document.getElementById('linksContainer');
-
-function setDriveFolder() {
-  const modal = document.getElementById('inputModal');
-  const input = document.getElementById('driveLinkInput');
-  // Pre-fill if a link is already saved
-  input.value = localStorage.getItem('drive_folder_link') || ''; 
-  modal.style.display = 'flex';
-  input.focus();
-}
-
-document.getElementById('inputCancelBtn').addEventListener('click', () => {
-  document.getElementById('inputModal').style.display = 'none';
-});
-
-document.getElementById('inputSaveBtn').addEventListener('click', () => {
-  const link = document.getElementById('driveLinkInput').value.trim();
-  if (link) {
-    localStorage.setItem('drive_folder_link', link);
-    document.getElementById('setLinkBtn').classList.add('ok'); // Makes the button green
-    toast("Link saved! Connect Drive to sync.");
-  }
-  document.getElementById('inputModal').style.display = 'none';
-});
-
-async function fetchFilesFromDriveFolder(folderUrl) {
-  try {
-    // Extract the folder ID from the URL
-    let folderId = folderUrl;
-    const match = folderUrl.match(/folders\/([a-zA-Z0-9_-]+)/);
-    if (match) folderId = match[1];
-
-    // Search for the files inside that specific folder
-    const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
-    const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
-      headers: {'Authorization': 'Bearer ' + accessToken}
-    });
-    const data = await res.json();
-    
-    const txtFile = data.files?.find(f => f.name === 'watchfaces.txt');
-    const jsonFile = data.files?.find(f => f.name === 'watches.json');
-
-    // Download watchfaces.txt
-    if (txtFile) {
-      const txtRes = await fetch(`https://www.googleapis.com/drive/v3/files/${txtFile.id}?alt=media`, { 
-        headers: {'Authorization': 'Bearer ' + accessToken} 
-      });
-      watchfaceText = await txtRes.text();
-      hasWfs = true;
-    }
-
-    // Download watches.json
-    if (jsonFile) {
-      const jsonRes = await fetch(`https://www.googleapis.com/drive/v3/files/${jsonFile.id}?alt=media`, { 
-        headers: {'Authorization': 'Bearer ' + accessToken} 
-      });
-      const text = await jsonRes.text();
-      const parsed = JSON.parse(text);
-      WATCH_MAP = {}; 
-      for (const [watchName, watchId] of Object.entries(parsed)) {
-        WATCH_MAP[watchId.toLowerCase()] = watchName;
-      }
-    }
-
-    if (hasWfs) {
-      reloadList();
-      toast('Latest files synced from Drive!');
-      document.getElementById('fileDot').className = 'status-dot ok';
-
-      document.getElementById('folderBtn').classList.add('ok'); 
-      document.getElementById('setLinkBtn').classList.add('ok');
-    } else {
-      toast('Files not found in that Drive folder.');
-    }
-  } catch (e) {
-    console.error(e);
-    toast('Error syncing from Drive');
-  }
-}
 
 document.getElementById('timerCard').addEventListener('click', () => {
   if (activeWFs.length === 0) return;
